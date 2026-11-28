@@ -1,4 +1,5 @@
 # Phase4. The LLM should recognize that it can use our Python tools.
+# Concept learned: The LLM decides which tool to request and produces a structured tool call. It does not execute the Python function itself.
 import requests
 from tools import TOOL_DEFINITIONS
 

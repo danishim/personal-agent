@@ -1,4 +1,5 @@
 # Phase6. We will teach the LLM to use the result of its tool execution to answer the user.
+# Concept learned: A tool result is part of the conversation context. The LLM can use it to formulate its final answer.
 import requests
 from tools import TOOL_DEFINITIONS, execute_tool
 

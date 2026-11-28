@@ -1,4 +1,5 @@
 # Phase3. connect python to LLM
+# Concept learned: Ollama is the local model-serving runtime. Python is the client application communicating with the model.
 import requests
 
 OLLAMA_URL = "http://localhost:11434/api/chat"

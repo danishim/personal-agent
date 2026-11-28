@@ -1,4 +1,5 @@
-# Phase2.
+# Phase2. Build Python tools
+# Concept learned: Tools are ordinary Python functions. An LLM does not inherently execute these functions; our application exposes them.
 from pathlib import Path
 
 # Define the permitted notes directory

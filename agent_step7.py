@@ -1,4 +1,5 @@
-# We will make the agent repeat the LLM → tool → LLM cycle automatically.
+# Phase7. Dynamic agent loop. We will make the agent repeat the LLM → tool → LLM cycle automatically.
+# Concept learned: An agent is not just an LLM plus a tool. The orchestration loop enables the LLM to iteratively act, observe, and decide what to do next.
 import requests
 from tools import TOOL_DEFINITIONS, execute_tool
 

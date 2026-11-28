@@ -1,4 +1,5 @@
 # Phase5. Python will now act on the LLM's tool request.
+# Concept learned: The dispatcher is the bridge between the LLM's decision and real application functionality.
 import requests
 from tools import TOOL_DEFINITIONS, execute_tool
 
