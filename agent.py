@@ -37,14 +37,25 @@ def run_agent(user_query):
             "stream": False
         }
 
-        response = requests.post(
-            OLLAMA_URL,
-            json=payload
-        )
+        try:
+            response = requests.post(
+                OLLAMA_URL,
+                json=payload,
+                timeout=120
+            )
+            response.raise_for_status()
 
-        response.raise_for_status()
+        except requests.exceptions.Timeout:
+            return "Error: Ollama request timed out."
+
+        except requests.exceptions.ConnectionError:
+            return "Error: Cannot connect to Ollama. Is Ollama running?"
+
+        except requests.exceptions.RequestException as e:
+            return f"Error communicating with Ollama: {e}"
 
         result = response.json()
+
         assistant_message = result["message"]
 
         tool_calls = assistant_message.get("tool_calls", [])
@@ -59,20 +70,30 @@ def run_agent(user_query):
         # Execute requested tools
         for tool_call in tool_calls:
 
-            tool_name = tool_call["function"]["name"]
-            arguments = tool_call["function"]["arguments"]
+            # Validate tool call structure
+            if not isinstance(tool_call, dict):
+                return "Agent error: Invalid tool call structure."
+
+            function = tool_call.get("function")
+
+            if not isinstance(function, dict):
+                return "Agent error: Invalid function structure."
+
+            tool_name = function.get("name")
+            arguments = function.get("arguments")
+
+            if not isinstance(tool_name, str) or not tool_name:
+                return "Agent error: Invalid tool name."
+
+            if not isinstance(arguments, dict):
+                return "Agent error: Tool arguments must be a dictionary."
 
             print(f"\nExecuting tool: {tool_name}")
             print(f"Arguments: {arguments}")
 
-            tool_result = execute_tool(
-                tool_name,
-                arguments
-            )
-
+            tool_result = execute_tool(tool_name, arguments)
             print(f"Tool result: {tool_result}")
 
-            # Send the result back to the LLM
             messages.append({
                 "role": "tool",
                 "tool_name": tool_name,
