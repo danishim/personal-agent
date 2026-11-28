@@ -1,0 +1,6 @@
+Python Learning
+
+I have learned Python variables, input, print, conditionals, loops,
+lists, tuples, sets, dictionaries and functions.
+
+I am currently practicing Python coding challenges.

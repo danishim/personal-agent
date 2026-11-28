@@ -1,0 +1,9 @@
+MuleSoft Learning
+
+MuleSoft is an integration platform.
+
+It supports API-led integration, application connectivity,
+data transformation and orchestration.
+
+I am learning about connecting MuleSoft with MCP
+and Generative AI applications.

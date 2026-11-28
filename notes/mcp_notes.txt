@@ -1,0 +1,13 @@
+MCP Learning
+
+MCP stands for Model Context Protocol.
+
+MCP allows AI applications to connect to external tools and data sources
+through a standardized protocol.
+
+An MCP host is an AI application.
+An MCP client manages communication with an MCP server.
+An MCP server exposes tools, resources or prompts.
+
+MCP does not itself provide an LLM.
+The LLM and MCP server can be separate components.
