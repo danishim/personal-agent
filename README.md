@@ -90,6 +90,7 @@ flowchart TD
 - Installed and tested Ollama.
 - Downloaded and tested Qwen3:4b locally.
 - Confirmed the local model can be used without a hosted model API.
+- Created 3 notes text files under notes folder for data.
 
 **Key learning:** A model can be hosted locally. Our Python application communicates with the model-serving runtime through an API.
 
@@ -105,7 +106,7 @@ Created note-related tools in `tools.py`:
 
 Also introduced tool definitions and a tool registry to associate tool names with Python functions.
 
-**Key learning:** Tools are ordinary Python functions. The LLM needs descriptions and schemas to know what tools are available and when to request them.
+**Key learning:** Tools are ordinary Python functions. Tool Registry holds actual Python functions that can be executed. Tool Definition/Schema tells the LLM what tools exist and how to request them. 
 
 ### Phase 3 — Connect Python to Ollama
 

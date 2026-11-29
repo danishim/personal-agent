@@ -114,7 +114,7 @@ TOOL_DEFINITIONS = [
 # finds the corresponding function in the registry, and executes it.
 # The LLM makes the decision. Python executes the action. The dispatcher connects the two.
 def execute_tool(tool_name, arguments):
-    """Safely execute a registered tool."""
+    """Safely execute a registered tool with schema validation."""
 
     # Validate tool name
     if not isinstance(tool_name, str):
@@ -123,21 +123,69 @@ def execute_tool(tool_name, arguments):
     if tool_name not in TOOLS:
         return "Error: Unknown tool."
 
-    # Validate arguments
+    # Validate arguments structure
     if not isinstance(arguments, dict):
         return "Error: Arguments must be a dictionary."
 
+    # Find tool definition
+    tool_definition = next(
+        (tool for tool in TOOL_DEFINITIONS
+         if tool["name"] == tool_name),
+        None
+    )
+
+    if tool_definition is None:
+        return "Error: Tool definition not found."
+
+    parameters = tool_definition["parameters"]
+    properties = parameters.get("properties", {})
+    required = parameters.get("required", [])
+
+    # Reject unexpected arguments
+    unexpected = set(arguments) - set(properties)
+
+    if unexpected:
+        return f"Error: Unexpected arguments: {unexpected}"
+
+    # Check required arguments
+    missing = set(required) - set(arguments)
+
+    if missing:
+        return f"Error: Missing required arguments: {missing}"
+
+    # Validate argument types
+    type_mapping = {
+        "string": str,
+        "integer": int,
+        "number": (int, float),
+        "boolean": bool,
+        "object": dict,
+        "array": list
+    }
+
+    for name, value in arguments.items():
+        expected_type = properties[name].get("type")
+        python_type = type_mapping.get(expected_type)
+
+        if python_type and not isinstance(value, python_type):
+            # Prevent bool from being accepted as integer
+            if expected_type == "integer" and isinstance(value, bool):
+                return f"Error: Invalid type for argument '{name}'."
+
+            return f"Error: Invalid type for argument '{name}'."
+
+    # Execute tool
     tool_function = TOOLS[tool_name]
 
     try:
-        result = tool_function(**arguments)
-        return result
+        return tool_function(**arguments)
 
     except TypeError:
         return "Error: Invalid arguments for tool."
 
     except Exception as e:
-        return f"Error executing tool: {e}"
+        print(f"[INTERNAL ERROR] {tool_name}: {e}")
+        return "Error: Tool execution failed."
 
 if __name__ == "__main__":
     # print("Available notes:")
