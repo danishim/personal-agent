@@ -2,7 +2,7 @@
 
 A hands-on learning project to understand how a tool-using AI agent works by building one in Python from scratch, using a local LLM served by Ollama. The project deliberately avoids agent frameworks so the core mechanics—LLM interaction, tool definitions, tool selection, execution, feedback, and orchestration—are visible and understandable.
 
-> **Project progress:** Phases 1–8 completed. Phase 9 (reliability and security) is in progress and is not included in this milestone README.
+> **Project progress:** Phases 1–9 completed. Phase 9 added reliability and security safeguards to the agent.
 
 ## Goals
 
@@ -13,6 +13,7 @@ A hands-on learning project to understand how a tool-using AI agent works by bui
 - Return tool results to the LLM and let it produce a response.
 - Implement an agent loop that supports iterative tool use.
 - Organize the application into reusable modules without an agent framework.
+- Add foundational reliability and security safeguards, including validation, execution limits, error handling, prompt-injection defenses, and audit logging.
 
 ## Technology stack
 
@@ -164,6 +165,41 @@ Refactored the application into separate modules:
 
 **Key learning:** Separating UI/application code, agent orchestration and tools makes the agent easier to reuse, test and extend.
 
+
+### Phase 9 — Reliability and security
+
+Added foundational protections to make the agent more predictable, robust, and safer when handling model-generated tool requests and tool results.
+
+#### Implemented safeguards
+
+| Safeguard | Implementation |
+|---|---|
+| Tool allowlist | The dispatcher executes only tools registered in `TOOLS`. |
+| Tool-name validation | Rejects invalid or unknown tool names. |
+| Argument structure validation | Requires tool arguments to be a dictionary. |
+| Schema-based validation | Checks required arguments, rejects unexpected arguments, and validates argument types against tool schemas. |
+| Path protection | `read_note()` restricts reading to permitted note files in the notes directory and rejects path traversal / invalid file paths. |
+| HTTP timeout | Ollama requests use a timeout (`timeout=120`). |
+| Graceful HTTP errors | Handles timeout, connection and request errors rather than allowing routine connection failures to crash the agent. |
+| Tool-call structure validation | Checks the structure of model-returned tool calls, function data, names and arguments. |
+| Prompt-injection awareness | System instructions treat tool results and file contents as untrusted data, not instructions. |
+| Untrusted-result boundaries | Tool results are wrapped in `<untrusted_tool_result>` tags before being returned to the model. |
+| Tool-call budget | `MAX_TOOL_CALLS` limits tool calls per agent run; tested with a temporary limit of 1, then restored to 5. |
+| Iteration limit | `MAX_ITERATIONS` limits agent-loop iterations to 5. |
+| Error-detail reduction | Tool execution errors return controlled messages to the caller rather than routinely exposing internal exception details. |
+| Audit logging | Tool execution start, successful completion, and failures are recorded in `audit.log` using Python logging. |
+
+#### Testing
+
+- Tested tool-call budget behavior by temporarily setting `MAX_TOOL_CALLS = 1`.
+- Confirmed the agent stops when the tool-call budget is reached.
+- Tested audit logging by invoking note tools and inspecting `audit.log`.
+- Continued using the agent's note tools to validate normal behavior after adding safeguards.
+
+**Key learning:** An agent needs more than an LLM and tools. Its application layer must validate model-generated requests, constrain execution, handle failures, and treat tool output as untrusted. Prompt-based defenses alone are not a guarantee of security.
+
+**Known limitations:** This is still a learning implementation, not production-ready security. Prompt-injection defenses based on system instructions and delimiters are not foolproof. The project does not yet implement a robust sandbox, per-tool authorization, user approval for sensitive actions, or comprehensive security monitoring. Schema validation also has a minor known edge case: Python `bool` is a subclass of `int`, so the `"number"` validator may accept booleans unless explicitly excluded.
+
 ## Core concepts learned
 
 | Concept | Meaning in this project |
@@ -184,6 +220,13 @@ Refactored the application into separate modules:
 | **Reusable agent** | Agent functionality encapsulated in `run_agent()` and separated from the interactive interface. |
 | **Application loop** | The loop in `main.py` that accepts successive user queries; distinct from the agent loop. |
 | **API client** | Python code using HTTP requests to communicate with Ollama. |
+| **Tool allowlist** | Restricts execution to registered tool functions. |
+| **Schema validation** | Checks tool arguments against the expected parameter schema before execution. |
+| **Untrusted tool output** | Tool/file content that is treated as data, not instructions to follow. |
+| **Tool-call budget** | Caps the total number of tool calls during one agent run. |
+| **Audit logging** | Records tool execution activity and failures for troubleshooting and review. |
+| **Prompt injection** | Attempts to influence the model through untrusted content; prompt defenses reduce risk but are not foolproof. |
+| **Reliability and security controls** | Application-side checks and limits intended to make tool use more predictable and safer. |
 
 ## Running the application
 
@@ -209,10 +252,4 @@ Type `exit` to quit the interactive application.
 - **Application loop (`main.py`):** Waits for the next user query, runs the agent, displays the response and continues until the user exits.
 - **Agent loop (`agent.py`):** Handles a single query by cycling through LLM requests and tool execution until it gets a final answer or reaches its iteration limit.
 
-## Next milestone
 
-Phase 9 is focused on reliability and security, including dispatcher hardening, request timeouts, graceful API error handling, validation of LLM-generated tool calls, and safe handling of untrusted tool content.
-
----
-
-This README documents the learning project through Phase 8. It is a learning implementation, not a production-ready agent.

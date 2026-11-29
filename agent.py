@@ -5,7 +5,7 @@ from tools import TOOL_DEFINITIONS, execute_tool
 OLLAMA_URL = "http://localhost:11434/api/chat"
 MODEL = "qwen3:4b"
 MAX_ITERATIONS = 5
-MAX_TOOL_CALLS = 5
+MAX_TOOL_CALLS = 1
 
 # Convert tool definitions to Ollama format
 OLLAMA_TOOLS = []

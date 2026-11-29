@@ -1,6 +1,13 @@
 # Phase2. Build Python tools
 # Concept learned: Tools are ordinary Python functions. An LLM does not inherently execute these functions; our application exposes them.
 from pathlib import Path
+import logging
+
+logging.basicConfig(
+    filename="audit.log",
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s"
+)
 
 # Define the permitted notes directory
 NOTES_DIR = Path(__file__).parent / "notes"
@@ -174,18 +181,24 @@ def execute_tool(tool_name, arguments):
 
             return f"Error: Invalid type for argument '{name}'."
 
-    # Execute tool
-    tool_function = TOOLS[tool_name]
+        # Execute tool
+        tool_function = TOOLS[tool_name]
 
-    try:
-        return tool_function(**arguments)
+        logging.info("Tool execution started: %s", tool_name)
 
-    except TypeError:
-        return "Error: Invalid arguments for tool."
+        try:
+            result = tool_function(**arguments)
+            logging.info("Tool execution completed: %s", tool_name)
+            return result
 
-    except Exception as e:
-        print(f"[INTERNAL ERROR] {tool_name}: {e}")
-        return "Error: Tool execution failed."
+        except TypeError:
+            logging.warning("Invalid arguments during execution: %s", tool_name)
+            return "Error: Invalid arguments for tool."
+
+        except Exception as e:
+            logging.exception("Tool execution failed: %s", tool_name)
+            print(f"[INTERNAL ERROR] {tool_name}: {e}")
+            return "Error: Tool execution failed."
 
 if __name__ == "__main__":
     # print("Available notes:")
