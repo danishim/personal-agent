@@ -13,12 +13,10 @@ async def main():
     )
 
     async with stdio_client(server_params) as (read_stream, write_stream):
-
         async with ClientSession(read_stream, write_stream) as session:
-
             await session.initialize()
-
             print("\nConnected to MCP server!")
+
             result = await session.list_tools()
             print("\nAvailable tools:")
             for tool in result.tools:
@@ -27,6 +25,16 @@ async def main():
             print("\nCalling list_notes...")
             result = await session.call_tool("list_notes", arguments={})
             print("\nTool response:")
+            for item in result.content:
+                if hasattr(item, "text"):
+                    print(item.text)
+
+            print("\nCalling search_notes...")
+            result = await session.call_tool(
+                "search_notes",
+                arguments={"keyword": "MCP"},
+            )
+            print("\nSearch response:")
             for item in result.content:
                 if hasattr(item, "text"):
                     print(item.text)
