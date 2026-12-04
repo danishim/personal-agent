@@ -1,12 +1,19 @@
+# The Agent decides what needs to be done; the Client handles how to communicate with the MCP Server to get it done.
+# Agent: Your personal assistant. You tell them what you need. They understand your request, decide what needs to be done, and coordinate the work.
+# Client: The communication mechanism your assistant uses to contact another department.
+# Server: The other department that provides a service.
+# Tool: The actual service or operation performed by that department.
+
+import json
 import asyncio #allows us to manage asynchronous MCP communication
 import requests
 
 from mcp.client.stdio import stdio_client, StdioServerParameters
 from mcp.client.session import ClientSession
 
-# stdio_client — starts and communicates with the MCP server
-# StdioServerParameters — specifies how to launch the MCP server
-# ClientSession — manages the MCP protocol session
+# StdioServerParameters — Defines how to start the MCP Server
+# stdio_client — Establishes communication with the server over standard input/output
+# # ClientSession — Manages the MCP protocol session and requests
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
 MODEL = "qwen3:4b"
@@ -23,7 +30,7 @@ async def test_mcp_connection():
 
     async with stdio_client(server_params) as (read_stream, write_stream):
         async with ClientSession(read_stream, write_stream) as session:
-            await session.initialize()
+            await session.initialize() # Performs the MCP initialization handshake and establishes the session.
             print("Connected to MCP server!")
 
 
@@ -38,7 +45,7 @@ async def discover_mcp_tools():
         async with ClientSession(read_stream, write_stream) as session:
             await session.initialize()
 
-            result = await session.list_tools()
+            result = await session.list_tools() # This is an MCP Client request to the MCP Server, to discover tools.
 
             ollama_tools = []
 
@@ -85,7 +92,7 @@ async def execute_mcp_tool(tool_name, arguments):
         async with ClientSession(read_stream, write_stream) as session:
             await session.initialize()
 
-            result = await session.call_tool(
+            result = await session.call_tool(  # This sends a tools/call request to the MCP Server.
                 tool_name,
                 arguments=arguments,
             )
@@ -117,7 +124,7 @@ async def test_mcp_tool_execution():
     messages = [
         {
             "role": "user",
-            "content": "List all my available notes."
+            "content": "Search my notes for MuleSoft."
         }
     ]
 
@@ -142,6 +149,88 @@ async def test_mcp_tool_execution():
     print("\nMCP tool result:")
     print(tool_result)
 
+    tool_result_text = json.dumps(
+        tool_result.structured_content
+    )
+
+    messages.append(result["message"])
+
+    messages.append({
+        "role": "tool",
+        "content": tool_result_text,
+    })
+
+    final_response = ask_ollama(messages, ollama_tools)
+
+    print("\nFinal LLM response:")
+    print(final_response["message"]["content"])
+
+async def run_mcp_agent(user_query):
+
+    ollama_tools = await discover_mcp_tools()
+
+    messages = [
+        {
+            "role": "user",
+            "content": user_query,
+        }
+    ]
+
+    tool_call_count = 0
+
+    for iteration in range(MAX_ITERATIONS):
+
+        result = ask_ollama(messages, ollama_tools)
+
+        assistant_message = result["message"]
+
+        print("\nOllama response:")
+        print(assistant_message)
+
+        tool_calls = assistant_message.get("tool_calls", [])
+
+        # No tool calls means Ollama has produced its final answer.
+        if not tool_calls:
+            print("\nFinal answer:")
+            print(assistant_message.get("content", ""))
+            return
+
+        messages.append(assistant_message)
+
+        for tool_call in tool_calls:
+
+            if tool_call_count >= MAX_TOOL_CALLS:
+                print("\nMaximum tool calls reached.")
+                return
+
+            tool_name = tool_call["function"]["name"]
+            arguments = tool_call["function"]["arguments"]
+
+            print(f"\nExecuting MCP tool: {tool_name}")
+            print(f"Arguments: {arguments}")
+
+            tool_result = await execute_mcp_tool(
+                tool_name,
+                arguments
+            )
+
+            tool_call_count += 1
+
+            tool_result_text = json.dumps(
+                tool_result.structured_content
+            )
+
+            messages.append({
+                "role": "tool",
+                "content": tool_result_text,
+            })
+
+        print("\nSending tool results back to Ollama...")
+    
+    print("\nMaximum agent iterations reached.")
+
 
 if __name__ == "__main__":
-    asyncio.run(test_mcp_tool_execution())
+    asyncio.run(
+        run_mcp_agent("Search my notes for MuleSoft.")
+    )
