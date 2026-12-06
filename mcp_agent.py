@@ -81,23 +81,40 @@ def ask_ollama(messages, ollama_tools):
     return response.json()
 
 
-async def execute_mcp_tool(tool_name, arguments):
+async def execute_mcp_tool(session, tool_name, arguments):
 
-    server_params = StdioServerParameters(
-        command="uv",
-        args=["run", "python", "mcp_server.py"],
-    )
+    try:
+        result = await session.call_tool(
+            tool_name,
+            arguments=arguments,
+        )
 
-    async with stdio_client(server_params) as (read_stream, write_stream):
-        async with ClientSession(read_stream, write_stream) as session:
-            await session.initialize()
+        if result.is_error:
+            print(f"MCP tool error: {result.content}")
+            return None
 
-            result = await session.call_tool(  # This sends a tools/call request to the MCP Server.
-                tool_name,
-                arguments=arguments,
-            )
+        return result
 
-            return result
+    except Exception as e:
+        print(f"Error executing MCP tool '{tool_name}': {e}")
+        return None
+
+
+def convert_mcp_tools(result):
+
+    ollama_tools = []
+
+    for tool in result.tools:
+        ollama_tools.append({
+            "type": "function",
+            "function": {
+                "name": tool.name,
+                "description": tool.description or "",
+                "parameters": tool.input_schema,
+            }
+        })
+
+    return ollama_tools
 
         
 async def test_ollama_tool_selection():
@@ -167,67 +184,80 @@ async def test_mcp_tool_execution():
 
 async def run_mcp_agent(user_query):
 
-    ollama_tools = await discover_mcp_tools()
+    server_params = StdioServerParameters(
+        command="uv",
+        args=["run", "python", "mcp_server.py"],
+    )
 
-    messages = [
-        {
-            "role": "user",
-            "content": user_query,
-        }
-    ]
+    async with stdio_client(server_params) as (read_stream, write_stream):
+        async with ClientSession(read_stream, write_stream) as session:
+            await session.initialize()
 
-    tool_call_count = 0
+            mcp_tools = await session.list_tools()
+            ollama_tools = convert_mcp_tools(mcp_tools)
 
-    for iteration in range(MAX_ITERATIONS):
+            messages = [
+                {"role": "user", "content": user_query}
+            ]
 
-        result = ask_ollama(messages, ollama_tools)
+            tool_call_count = 0
 
-        assistant_message = result["message"]
+            for iteration in range(MAX_ITERATIONS):
 
-        print("\nOllama response:")
-        print(assistant_message)
+                result = ask_ollama(messages, ollama_tools)
 
-        tool_calls = assistant_message.get("tool_calls", [])
+                assistant_message = result["message"]
 
-        # No tool calls means Ollama has produced its final answer.
-        if not tool_calls:
-            print("\nFinal answer:")
-            print(assistant_message.get("content", ""))
-            return
+                print("\nOllama response:")
+                print(assistant_message)
 
-        messages.append(assistant_message)
+                tool_calls = assistant_message.get("tool_calls", [])
 
-        for tool_call in tool_calls:
+                # No tool calls means Ollama has produced its final answer.
+                if not tool_calls:
+                    print("\nFinal answer:")
+                    print(assistant_message.get("content", ""))
+                    return
 
-            if tool_call_count >= MAX_TOOL_CALLS:
-                print("\nMaximum tool calls reached.")
-                return
+                messages.append(assistant_message)
 
-            tool_name = tool_call["function"]["name"]
-            arguments = tool_call["function"]["arguments"]
+                for tool_call in tool_calls:
 
-            print(f"\nExecuting MCP tool: {tool_name}")
-            print(f"Arguments: {arguments}")
+                    if tool_call_count >= MAX_TOOL_CALLS:
+                        print("\nMaximum tool calls reached.")
+                        return
 
-            tool_result = await execute_mcp_tool(
-                tool_name,
-                arguments
-            )
+                    tool_name = tool_call["function"]["name"]
+                    arguments = tool_call["function"]["arguments"]
 
-            tool_call_count += 1
+                    print(f"\nExecuting MCP tool: {tool_name}")
+                    print(f"Arguments: {arguments}")
 
-            tool_result_text = json.dumps(
-                tool_result.structured_content
-            )
+                    tool_result = await execute_mcp_tool(
+                        session,
+                        tool_name,
+                        arguments,
+                    )
 
-            messages.append({
-                "role": "tool",
-                "content": tool_result_text,
-            })
+                    tool_call_count += 1
 
-        print("\nSending tool results back to Ollama...")
-    
-    print("\nMaximum agent iterations reached.")
+                    if tool_result is None:
+                        tool_result_text = json.dumps({
+                            "error": f"Tool '{tool_name}' failed to execute."
+                        })
+                    else:
+                        tool_result_text = json.dumps(
+                            tool_result.structured_content
+                        )
+
+                    messages.append({
+                        "role": "tool",
+                        "content": tool_result_text,
+                    })
+
+                print("\nSending tool results back to Ollama...")
+            
+            print("\nMaximum agent iterations reached.")
 
 
 if __name__ == "__main__":
