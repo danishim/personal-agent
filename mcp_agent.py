@@ -182,6 +182,55 @@ async def test_mcp_tool_execution():
     print("\nFinal LLM response:")
     print(final_response["message"]["content"])
 
+
+def validate_tool_arguments(tool_name, arguments, available_tools):
+
+    schema = available_tools[tool_name]
+
+    required_arguments = schema.get("required", [])
+    allowed_arguments = schema.get("properties", {})
+
+    if not isinstance(arguments, dict):
+        return False, "Arguments must be a dictionary."
+
+    # Check missing required arguments
+    missing_arguments = [
+        arg for arg in required_arguments
+        if arg not in arguments
+    ]
+
+    if missing_arguments:
+        return False, f"Missing required arguments: {missing_arguments}"
+
+    # Check unexpected arguments
+    unexpected_arguments = [
+        arg for arg in arguments
+        if arg not in allowed_arguments
+    ]
+
+    if unexpected_arguments:
+        return False, f"Unexpected arguments: {unexpected_arguments}"
+
+    # Check argument data types
+    for arg, value in arguments.items():
+
+        expected_type = allowed_arguments[arg].get("type")
+
+        if expected_type == "string" and not isinstance(value, str):
+            return False, f"Argument '{arg}' must be a string."
+
+        if expected_type == "integer" and not isinstance(value, int):
+            return False, f"Argument '{arg}' must be an integer."
+
+        if expected_type == "number" and not isinstance(value, (int, float)):
+            return False, f"Argument '{arg}' must be a number."
+
+        if expected_type == "boolean" and not isinstance(value, bool):
+            return False, f"Argument '{arg}' must be a boolean."
+
+    return True, "Arguments are valid."
+
+
 async def run_mcp_agent(user_query):
 
     server_params = StdioServerParameters(
@@ -201,6 +250,26 @@ async def run_mcp_agent(user_query):
             ]
 
             tool_call_count = 0
+
+            available_tool_names = {
+                tool["function"]["name"]
+                for tool in ollama_tools
+            }
+
+            available_tools = {
+                tool["function"]["name"]: tool["function"]["parameters"]
+                for tool in ollama_tools
+            }
+
+            # print("Available MCP tools:", available_tools)
+
+            # print("\nTool parameter schemas:")
+
+            # for name, schema in available_tools.items():
+            #     print(f"\n{name}:")
+            #     print(json.dumps(schema, indent=4))
+
+            # print("Available MCP tools:", available_tool_names)
 
             for iteration in range(MAX_ITERATIONS):
 
@@ -230,6 +299,40 @@ async def run_mcp_agent(user_query):
                     tool_name = tool_call["function"]["name"]
                     arguments = tool_call["function"]["arguments"]
 
+                    print("\nFull tool call:")
+                    print(json.dumps(tool_call, indent=4))
+
+                    if tool_name not in available_tool_names:
+                        error_message = f"Unknown tool requested: {tool_name}"
+
+                        print(error_message)
+
+                        messages.append({
+                            "role": "tool",
+                            "content": json.dumps({
+                                "error": error_message
+                            })
+                        })
+
+                        continue
+
+                    is_valid, validation_message = validate_tool_arguments(
+                        tool_name,
+                        arguments,
+                        available_tools,
+                    )
+
+                    if not is_valid:
+                        print(f"Invalid tool arguments: {validation_message}")
+
+                        messages.append({
+                            "role": "tool",
+                            "content": json.dumps({
+                                "error": validation_message
+                            })
+                        })
+
+                        continue
                     print(f"\nExecuting MCP tool: {tool_name}")
                     print(f"Arguments: {arguments}")
 
@@ -252,6 +355,7 @@ async def run_mcp_agent(user_query):
 
                     messages.append({
                         "role": "tool",
+                        "tool_call_id": tool_call["id"],
                         "content": tool_result_text,
                     })
 
