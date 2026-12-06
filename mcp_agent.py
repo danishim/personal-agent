@@ -134,55 +134,6 @@ async def test_ollama_tool_selection():
     print(result["message"])
 
 
-async def test_mcp_tool_execution():
-
-    ollama_tools = await discover_mcp_tools()
-
-    messages = [
-        {
-            "role": "user",
-            "content": "Search my notes for MuleSoft."
-        }
-    ]
-
-    result = ask_ollama(messages, ollama_tools)
-
-    tool_calls = result["message"].get("tool_calls", [])
-
-    if not tool_calls:
-        print("Ollama did not select a tool.")
-        return
-
-    tool_call = tool_calls[0]
-
-    tool_name = tool_call["function"]["name"]
-    arguments = tool_call["function"]["arguments"]
-
-    print(f"\nSelected tool: {tool_name}")
-    print(f"Arguments: {arguments}")
-
-    tool_result = await execute_mcp_tool(tool_name, arguments)
-
-    print("\nMCP tool result:")
-    print(tool_result)
-
-    tool_result_text = json.dumps(
-        tool_result.structured_content
-    )
-
-    messages.append(result["message"])
-
-    messages.append({
-        "role": "tool",
-        "content": tool_result_text,
-    })
-
-    final_response = ask_ollama(messages, ollama_tools)
-
-    print("\nFinal LLM response:")
-    print(final_response["message"]["content"])
-
-
 def validate_tool_arguments(tool_name, arguments, available_tools):
 
     schema = available_tools[tool_name]
@@ -229,6 +180,37 @@ def validate_tool_arguments(tool_name, arguments, available_tools):
             return False, f"Argument '{arg}' must be a boolean."
 
     return True, "Arguments are valid."
+
+async def test_two_mcp_calls():
+
+    server_params = StdioServerParameters(
+        command="uv",
+        args=["run", "python", "mcp_server.py"]
+    )
+
+    async with stdio_client(server_params) as (read_stream, write_stream):
+        async with ClientSession(read_stream, write_stream) as session:
+            await session.initialize()
+
+            # First MCP tool call
+            print("\n--- First call: search_notes ---")
+
+            search_result = await session.call_tool(
+                "search_notes",
+                {"keyword": "MuleSoft"}
+            )
+
+            print(search_result.structured_content)
+
+            # Second MCP tool call
+            print("\n--- Second call: read_note ---")
+
+            read_result = await session.call_tool(
+                "read_note",
+                {"filename": "mulesoft_notes.txt"}
+            )
+
+            print(read_result.structured_content)
 
 
 async def run_mcp_agent(user_query):
@@ -299,8 +281,8 @@ async def run_mcp_agent(user_query):
                     tool_name = tool_call["function"]["name"]
                     arguments = tool_call["function"]["arguments"]
 
-                    print("\nFull tool call:")
-                    print(json.dumps(tool_call, indent=4))
+                    # print("\nFull tool call:")
+                    # print(json.dumps(tool_call, indent=4))
 
                     if tool_name not in available_tool_names:
                         error_message = f"Unknown tool requested: {tool_name}"
@@ -364,7 +346,14 @@ async def run_mcp_agent(user_query):
             print("\nMaximum agent iterations reached.")
 
 
+# if __name__ == "__main__":
+#     asyncio.run(
+#         run_mcp_agent("Search my notes for MuleSoft.")
+#     )
+
 if __name__ == "__main__":
     asyncio.run(
-        run_mcp_agent("Search my notes for MuleSoft.")
+        run_mcp_agent(
+            "Find the note about MuleSoft, then read that note and summarize it."
+        )
     )
