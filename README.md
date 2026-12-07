@@ -49,9 +49,11 @@ personal-agent/
 ├── main.py             # Interactive application loop
 ├── agent.py            # Agent orchestration and LLM/tool loop
 ├── tools.py            # Tool functions, schemas, registry and dispatcher
-├── mcp_notes.txt       # Example note data (if present)
-├── mulesoft_notes.txt  # Example note data (if present)
-└── python_learning.txt # Example note data (if present)
+└── notes/
+   ├── mcp_notes.txt
+   ├── mulesoft_notes.txt
+   ├── python_learning.txt
+   └── injection_test.txt
 ```
 
 The note files are example data for the tools. The precise files available depend on the local project setup.
